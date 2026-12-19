@@ -78,3 +78,21 @@ def make_folds(testers, k, seed):
     """Split testers into k groups (one group = test set of one fold)."""
     rng = np.random.default_rng(seed)
     return [sorted(str(t) for t in fold) for fold in np.array_split(rng.permutation(sorted(testers)), k)]
+
+
+def axis_rotation(axis, degrees):
+    """3x3 rotation about device axis 0 (x), 1 (y) or 2 (z)."""
+    a = np.radians(degrees)
+    c, s = np.cos(a), np.sin(a)
+    i, j = [(1, 2), (2, 0), (0, 1)][axis]
+    r = np.eye(3)
+    r[i, i], r[i, j], r[j, i], r[j, j] = c, -s, s, c
+    return r
+
+
+def rotate_grip(acc, gyro, g0, r):
+    """Simulate holding the controller differently: the sensor axes are turned by r relative to the hand.
+
+    A fixed turn of the sensor turns every acc and gyro vector (and the starting gravity) the same way.
+    """
+    return acc @ r.T, gyro @ r.T, r @ g0

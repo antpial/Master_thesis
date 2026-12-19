@@ -5,7 +5,7 @@ Output: model input of shape (n, 6) = 3 acc + 3 gyro channels.
 """
 import numpy as np
 
-FRAMES = ["raw", "gravity", "pca"]
+FRAMES = ["none", "gravity", "pca", "gravity_pca"]
 
 
 def remove_gravity(acc, gyro, fs, tau, g0):
@@ -65,24 +65,40 @@ def pca_rotation(lin):
     return np.stack([e1, e2, np.cross(e1, e2)])
 
 
+def pca_rotation_horizontal(lin):
+    """3x3 rotation about the vertical axis (z) that turns the main horizontal motion direction of
+    gravity-aligned (n, 3) linear acc to x. z stays up. Sign chosen as in `pca_rotation`.
+    """
+    x = lin[:, :2] - lin[:, :2].mean(axis=0)
+    _, vecs = np.linalg.eigh(x.T @ x)
+    c, s = vecs[:, 1]
+    if np.sum((x @ vecs[:, 1]) ** 3) < 0:
+        c, s = -c, -s
+    return np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
 def preprocess(acc, gyro, g0, fs, tau, n, frame):
     """Full pipeline for one gesture -> (n, 6) model input in the chosen frame.
 
-    raw:     acc with gravity + gyro, device frame.
-    gravity: gravity removed, every sample turned so that gravity points to +z (tilt removed).
-    pca:     gravity removed, turned to the main motion directions of this gesture.
+    Gravity is always removed. Then:
+    none:        device frame (baseline without coordinate normalization).
+    gravity:     every sample turned so that gravity points to +z (tilt removed).
+    pca:         turned to the main motion directions of this gesture (3D PCA).
+    gravity_pca: gravity alignment, then turned about the vertical axis to the main horizontal motion direction.
     """
-    if frame == "raw":
-        return resample_to_n(np.hstack([acc, gyro]), n)
     lin, grav = remove_gravity(acc, gyro, fs, tau, g0)
     x = resample_to_n(np.hstack([lin, gyro, grav]), n)
     lin, gyro, grav = x[:, :3], x[:, 3:6], x[:, 6:]
-    if frame == "gravity":
+    if frame in ("gravity", "gravity_pca"):
         r = rotation_to_up(grav)
         lin = np.einsum("nij,nj->ni", r, lin)
         gyro = np.einsum("nij,nj->ni", r, gyro)
-    else:
+    if frame == "pca":
         r = pca_rotation(lin)
+        lin = lin @ r.T
+        gyro = gyro @ r.T
+    if frame == "gravity_pca":
+        r = pca_rotation_horizontal(lin)
         lin = lin @ r.T
         gyro = gyro @ r.T
     return np.hstack([lin, gyro])

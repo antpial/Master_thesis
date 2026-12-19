@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Master's thesis project: **real-time air-writing recognition (alphanumeric characters) from IMU signals, with DSP + NN inference on a microcontroller.**
-Thesis title: *Efficiency Analysis of Deep Neural Networks and Quantization for Inertial Dynamic Gesture Recognition on Embedded Systems*.
+Thesis title: *Efficiency Analysis of Quantized Neural Networks for IMU-Based Air-Writing Recognition on a Microcontroller*.
+The **official thesis description** (research + engineering aspects below) defines the scope, even where the title is narrower: real-time embedded system (acquisition, segmentation, DSP, NN inference), evaluated on recognition performance vs latency vs memory.
 
 ## Language
 - User talks to Claude in **Polish** → reply in Polish.
@@ -53,12 +54,14 @@ Rules: English; dated entry (YYYY-MM-DD) under the right section; 1–3 sentence
 
 The **same DSP must be bit-compatible between C firmware and the Python training pipeline** (otherwise train/deploy mismatch). Keep a Python reference implementation and validate C against it on recorded data (HIL).
 
-## Research experiments (what results must be produced)
-1. **Architectures**: 1D-CNN vs GRU vs MLP → accuracy, macro F1, confusion matrix, params, MACs.
+## Research experiments (what results must be produced; from the official thesis description)
+1. **Architectures**: systematic comparison of **1D-CNN, GRU and MLP** for multivariate IMU time series → accuracy, macro F1, confusion matrix, params, MACs (computational complexity).
 2. **Quantization × SIMD**: FP32 / INT8 PTQ / INT8 QAT, each with ESP-NN on/off → inference latency (µs, measured on device with `esp_timer`, many runs, mean±std), tensor arena size (`interpreter.arena_used_bytes()`), Flash footprint.
-3. **Coordinate transforms**: raw vs gravity-aligned vs PCA-normalized → generalization across **different grip orientations** (train on some grips, test on held-out grips).
+3. **Coordinate transforms**: does gravity alignment and/or principal-motion-axis (PCA) normalization improve recognition across grip orientations? Each method **individually and in combination** (baseline without coordinate normalization / gravity / PCA / gravity + PCA), including tests on **grip orientations held out from training**.
 - Evaluation must avoid leakage: split by session/subject/grip, not by random sample.
-- GRU in TFLM: check op support (unrolled/stateless conversion may be required); INT8 recurrent ops are a known pain point — flag issues early.
+- GRU in TFLM: check op support early (unrolled/stateless conversion may be required); INT8 recurrent ops are a known pain point — flag issues early.
+
+Engineering aspects (official description): IMU acquisition pipeline on the MCU in C/C++; real-time DSP (gravity removal, energy-based segmentation, coordinate frame transformation, linear resampling); HIL test setup; custom gesture dataset; deployment of quantized models with TFLM.
 
 ## Code style
 - Simple, student-level code. Readability over robustness. Skip non-essential asserts, checks and error handling.

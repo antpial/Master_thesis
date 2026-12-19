@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.data_6dmg import COLUMNS, adapt, load_gestures, make_folds, true_gravity
+from src.data_6dmg import COLUMNS, adapt, axis_rotation, load_gestures, make_folds, true_gravity
 
 DB_PATH = Path(__file__).parent.parent.parent / "MotionChar.db"
 
@@ -56,3 +56,9 @@ def test_make_folds():
     folds = make_folds([f"T{i}" for i in range(25)], k=5, seed=0)
     assert len(folds) == 5
     assert sorted(sum(folds, [])) == sorted(f"T{i}" for i in range(25))
+
+
+def test_axis_rotation():
+    r = axis_rotation(2, 90)
+    assert np.allclose(r @ [1, 0, 0], [0, 1, 0])
+    assert np.isclose(np.linalg.det(axis_rotation(0, 33)), 1)

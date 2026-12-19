@@ -1,6 +1,7 @@
 import numpy as np
 
-from src.dsp import FRAMES, pca_rotation, preprocess, remove_gravity, resample_to_n, rotation_to_up
+from src.data_6dmg import axis_rotation, rotate_grip
+from src.dsp import FRAMES, pca_rotation, pca_rotation_horizontal, preprocess, remove_gravity, resample_to_n, rotation_to_up
 
 
 def test_remove_gravity_still():
@@ -55,3 +56,39 @@ def test_preprocess_shapes():
     gyro = rng.normal(size=(100, 3))
     for frame in FRAMES:
         assert preprocess(acc, gyro, [0, 1, 0], fs=60, tau=2.0, n=64, frame=frame).shape == (64, 6)
+
+
+def test_pca_rotation_horizontal():
+    rng = np.random.default_rng(0)
+    lin = rng.normal(size=(64, 3)) * [0.2, 2.0, 1.0]  # main horizontal motion along y
+    r = pca_rotation_horizontal(lin)
+    assert np.isclose(np.linalg.det(r), 1)
+    assert np.allclose(r[2], [0, 0, 1])  # vertical axis unchanged
+    assert abs(r[0, 1]) > 0.99
+
+
+def test_frames_invariant_to_grip():
+    # Turning the sensor in the hand must not change the pca output (any turn),
+    # nor the gravity output (turn about the device x axis, which fixes the heading).
+    rng = np.random.default_rng(1)
+    t = np.arange(100) / 60
+    acc = np.stack([np.sin(3 * t), 0.5 * np.cos(2 * t), 0.2 * np.sin(5 * t)], axis=1) + [0.0, 0.8, 0.6]
+    gyro = rng.normal(size=(100, 3)) * 0.5
+    g0 = np.array([0.0, 0.8, 0.6])
+    for frame, r in [("pca", axis_rotation(1, 50)), ("gravity", axis_rotation(0, 50))]:
+        a = preprocess(acc, gyro, g0, 60, 2.0, 64, frame)
+        b = preprocess(*rotate_grip(acc, gyro, g0, r), 60, 2.0, 64, frame)
+        assert np.allclose(a, b, atol=1e-6), frame
+
+
+def test_gravity_pca_invariant_without_tilt_change():
+    # gravity_pca removes any grip turn exactly only if the tilt does not change during the gesture
+    # (then two grips differ by a constant heading). No rotation + very slow filter = constant tilt.
+    t = np.arange(100) / 60
+    acc = np.stack([np.sin(3 * t), 0.5 * np.cos(2 * t), 0.2 * np.sin(5 * t)], axis=1) + [0.0, 0.8, 0.6]
+    gyro = np.zeros_like(acc)
+    g0 = np.array([0.0, 0.8, 0.6])
+    r = axis_rotation(2, 50) @ axis_rotation(1, 30)
+    a = preprocess(acc, gyro, g0, 60, 1e9, 64, "gravity_pca")
+    b = preprocess(*rotate_grip(acc, gyro, g0, r), 60, 1e9, 64, "gravity_pca")
+    assert np.allclose(a, b, atol=1e-6)
