@@ -1,13 +1,12 @@
-"""Loader for the 6DMG air-writing database (MotionChar.db, SQLite)."""
+"""Loader and adapter for the 6DMG air-writing database (MotionChar.db, SQLite)."""
 import sqlite3
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-# Per-sample columns of the `data` blob (row-major, float32, 14 values per sample).
-# Order inferred from the data and the 6DMG Motion_Tracking page (quaternion is w-x-y-z,
-# position/orientation in world frame, acc/gyro in device frame). Units are checked in 01_EDA.
+# Per-sample columns of `data` after loading (14 values per sample).
+# Quaternion is w-x-y-z and rotates device frame -> world frame (world up = +y).
+# Position/orientation in world frame, acc/gyro in device frame. Units are checked in 01_EDA.
 COLUMNS = ["t",
            "px", "py", "pz",
            "qw", "qx", "qy", "qz",
@@ -29,6 +28,9 @@ def load_gestures(db_path):
     records = []
     for name, tester, trial, length, righthand, data, noise, bias in rows:
         category, label = name.split("_")  # e.g. "upper_A" -> ("upper", "A")
+        d = np.frombuffer(data, dtype="<f4").reshape(length, len(COLUMNS)).copy()
+        # 6DMG stores angular speed as yaw, pitch, roll = rotation about device y, x, z (see 01_EDA).
+        d[:, 11:14] = d[:, [12, 11, 13]]
         records.append({
             "name": name,
             "label": label,
@@ -37,36 +39,42 @@ def load_gestures(db_path):
             "trial": trial,
             "length": length,
             "righthand": righthand,
-            "data": np.frombuffer(data, dtype="<f4").reshape(length, len(COLUMNS)),
+            "data": d,
             "noise": np.frombuffer(noise, dtype="<f4"),
             "bias": np.frombuffer(bias, dtype="<f4"),
         })
     return pd.DataFrame(records)
 
 
-# Tests: run with `pytest notebooks/src/data_6dmg.py`.
-DB_PATH = Path(__file__).parent.parent.parent / "MotionChar.db"
+def quat_to_rotmat(q):
+    """(n, 4) w-x-y-z quaternions -> (n, 3, 3) device-to-world rotation matrices."""
+    w, x, y, z = q.T
+    return np.stack([
+        np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], axis=-1),
+        np.stack([2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], axis=-1),
+        np.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], axis=-1),
+    ], axis=-2)
 
 
-def test_load_gestures():
-    df = load_gestures(DB_PATH)
-    assert len(df) == 8571
-    assert df["label"].nunique() == 62
-    assert set(df["category"]) == {"lower", "upper", "num"}
-
-    row = df.iloc[0]
-    assert row["data"].shape == (row["length"], len(COLUMNS))
-    assert row["noise"].shape == (3,)
-    assert row["bias"].shape == (3,)
+def true_gravity(d):
+    """Gravity direction (unit vector, pointing up) in the device frame for every sample, from the quaternion."""
+    return np.einsum("nji,j->ni", quat_to_rotmat(d[:, 4:8]), np.array([0.0, 1.0, 0.0]))
 
 
-def test_signal_units():
-    df = load_gestures(DB_PATH)
-    d = np.concatenate(df["data"].tolist())
-    # Timestamps in ms at ~60 Hz.
-    dt = np.diff(df.iloc[0]["data"][:, 0])
-    assert abs(np.median(dt) - 1000 / 60) < 0.5
-    # Unit quaternions.
-    assert np.allclose(np.linalg.norm(d[:, 4:8], axis=1), 1.0, atol=1e-2)
-    # Accelerations in g, gravity included -> mean magnitude close to 1.
-    assert abs(np.linalg.norm(d[:, 8:11], axis=1).mean() - 1.0) < 0.2
+def adapt(d, fs):
+    """6DMG gesture -> what the device would see: acc [g] and gyro [rad/s] on a uniform time grid at `fs`.
+
+    Also returns g0, the gravity direction at the start of the gesture. On the device the gravity filter
+    runs all the time and has settled before the gesture starts; for 6DMG we take g0 from the quaternion.
+    """
+    t = (d[:, 0] - d[0, 0]) / 1000
+    t_uniform = np.arange(0, t[-1], 1 / fs)
+    acc = np.stack([np.interp(t_uniform, t, d[:, 8 + i]) for i in range(3)], axis=1)
+    gyro = np.stack([np.interp(t_uniform, t, d[:, 11 + i]) for i in range(3)], axis=1)
+    return acc, gyro, true_gravity(d[:1])[0]
+
+
+def make_folds(testers, k, seed):
+    """Split testers into k groups (one group = test set of one fold)."""
+    rng = np.random.default_rng(seed)
+    return [sorted(str(t) for t in fold) for fold in np.array_split(rng.permutation(sorted(testers)), k)]

@@ -74,8 +74,15 @@ The **same DSP must be bit-compatible between C firmware and the Python training
 - Must run top-to-bottom after "Restart & Run All": no hidden state, no cells that depend on run order.
 - Cell order: imports → config (paths, seeds, hyperparameters as plain variables) → data loading → processing → training → evaluation/plots.
 - One step per cell, with a short markdown header above each section.
-- Code shared with other notebooks or the HIL script (6DMG loader/adapter, Python reference DSP) lives in a plain `.py` file in `notebooks/src/` and is imported (`from src.xxx import ...`). Don't copy-paste it between notebooks. Its pytest tests go at the bottom of the same `.py` file (no separate test files).
-- `notebooks/` contains only `*.ipynb` and `src/`.
+- Markdown cells are written in **plain, simple language** (still English), for a reader who is not a signal-processing expert. Notebooks are working notes, not thesis text. In each section:
+  - say what we check and **why** it matters for the project,
+  - explain every technical term the first time it appears (e.g. IMU, device vs world frame, quaternion, frequency, Nyquist, "energy" of a signal), with an everyday analogy or a small number example where it helps,
+  - add "How to read the plot" (what the axes, colours and lines mean, and what a "good" result looks like),
+  - avoid unexplained jargon and dense one-line summaries.
+- The notebook ends with a `## Findings` section: one bullet per finding with the measured numbers, and "→" followed by what it means for the next steps.
+- Code shared with other notebooks or the HIL script (6DMG loader/adapter, Python reference DSP) lives in a plain `.py` file in `notebooks/src/` and is imported (`from src.xxx import ...`). Don't copy-paste it between notebooks.
+- pytest tests for `src/xxx.py` go in `notebooks/tests/test_xxx.py` and import `from src.xxx import ...` (`tests/__init__.py` makes pytest put `notebooks/` on the path). Run with `pytest notebooks/tests`.
+- `notebooks/` contains only `*.ipynb`, `src/` and `tests/`.
 - Figures and tables stay inline in the notebooks. Don't save them to files (no `figures/` or `results/` dirs). Don't print huge outputs.
 - Verify a changed notebook by running it: `jupyter nbconvert --to notebook --execute --inplace <file>.ipynb` (for long training runs, ask first). For firmware, `pio run` must build.
 
