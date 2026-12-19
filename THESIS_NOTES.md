@@ -14,16 +14,20 @@ Newest entries at the bottom of each section. Each entry: date, short statement,
 
 - **2026-11-28** — Train/test split must be by session / subject / grip orientation, not random per-sample, to avoid data leakage and inflated accuracy. *Thesis:* justify in the evaluation methodology chapter.
 - **2026-11-28** — C (firmware) and Python (training) DSP pipelines must produce matching outputs; validated on recorded data in the HIL setup. *Thesis:* describe as a verification step of the deployment pipeline.
+- **2026-12-19**: 6DMG `MotionChar.db` facts verified empirically in `notebooks/01_EDA.ipynb`: 8571 gestures, 62 classes, 25 testers, all `righthand=1`; uppercase recorded by all 25 testers, digits and lowercase only by 7 (C1 has 17/26 lowercase). Data blob = row-major float32, 14 columns `t, pos(3), quat wxyz(4), acc(3), gyro(3)`; 60 Hz (median dt 16.67 ms, jitter 13.5–46 ms); acc in g incl. gravity (world-frame mean (0, 1, 0) g, gravity on world +y); gyro in rad/s (quaternion rotation rate / |gyro| ≈ 1.09); stored quaternion rotates device → world. Gestures are pre-segmented, 27–412 samples (median 101, 1.7 s). *Thesis:* dataset description chapter; uppercase = primary subject-wise benchmark. Loader: `notebooks/src/data_6dmg.py`.
 
 ## Experimental results
 
 _(numbers, tables, measurement conditions — firmware version, compiler flags, clock, arena placement)_
+
+- **2026-12-19**: IMU position by strapdown double integration (stored acc+gyro fusion orientation, gravity removed, v0 = 0) vs 6DMG optical tracking, all 8571 gestures: median end-point error 0.71 m (mean 0.87 m) vs median character size 0.46 m; error grows with duration. Error budget: Wiimote acc is quantized to ~0.04 g steps (≈25 levels/g, ~200 unique values per axis); residual mean world-frame acc per gesture ≈ 0.044 g (≈ 2.5° tilt error leaking gravity) → ½·b·T² ≈ 0.6 m at T = 1.7 s; unknown initial velocity (gestures are pre-segmented, median optical speed 0.2 m/s at the first sample) adds v0·T ≈ 0.33 m. *Thesis:* justification for classifying raw acc+gyro instead of a reconstructed trajectory (method chapter / related work on trajectory-based air-writing). Source: `notebooks/01_EDA.ipynb` Section 8.
 
 ## Problems encountered & solutions
 
 ## Risks / open questions
 
 - **2026-11-28** — GRU support in TFLM, especially INT8 (PTQ/QAT), is limited; may require unrolled/stateless conversion or a fallback. Verify early (weeks 6–9). *Thesis:* if it causes deviations, document as a limitation.
+- **2026-12-19**: Case-ambiguous characters (o/O, c/C, s/S, v/V, w/W, x/X, z/Z, …) produce nearly identical IMU signals (they differ only in size), so a 62-class model will confuse them. Decide: report the confusion or merge the pairs. *Thesis:* results discussion / limitations. Source: `notebooks/01_EDA.ipynb`.
 
 ## Literature & sources to cite
 

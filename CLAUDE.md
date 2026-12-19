@@ -74,8 +74,9 @@ The **same DSP must be bit-compatible between C firmware and the Python training
 - Must run top-to-bottom after "Restart & Run All": no hidden state, no cells that depend on run order.
 - Cell order: imports → config (paths, seeds, hyperparameters as plain variables) → data loading → processing → training → evaluation/plots.
 - One step per cell, with a short markdown header above each section.
-- Code shared with other notebooks or the HIL script (6DMG loader/adapter, Python reference DSP) lives in a plain `.py` file next to the notebooks and is imported. Don't copy-paste it between notebooks.
-- Save thesis figures/tables to files (e.g. `figures/*.pdf`, `results/*.csv`) instead of only displaying them. Don't print huge outputs.
+- Code shared with other notebooks or the HIL script (6DMG loader/adapter, Python reference DSP) lives in a plain `.py` file in `notebooks/src/` and is imported (`from src.xxx import ...`). Don't copy-paste it between notebooks. Its pytest tests go at the bottom of the same `.py` file (no separate test files).
+- `notebooks/` contains only `*.ipynb` and `src/`.
+- Figures and tables stay inline in the notebooks. Don't save them to files (no `figures/` or `results/` dirs). Don't print huge outputs.
 - Verify a changed notebook by running it: `jupyter nbconvert --to notebook --execute --inplace <file>.ipynb` (for long training runs, ask first). For firmware, `pio run` must build.
 
 ## Engineering conventions
