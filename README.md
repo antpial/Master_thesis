@@ -106,12 +106,12 @@ The firmware will use PlatformIO (`pio run`, `pio run -t upload`, `pio device mo
 
 ## TODO (next ~5 hours)
 
-- [ ] **Dataset licence (15 min).** `MotionChar.db` is committed to this public repository.
+- [x] **Dataset licence (15 min).** `MotionChar.db` is committed to this public repository.
   - Check the 6DMG terms of use.
   - If redistribution is not allowed: remove it from git (`git rm --cached MotionChar.db`, add it to `.gitignore`) and keep only the download link above.
-- [ ] **Review notebooks 01–04 (45 min).** Run each one with "Restart & Run All", read the Findings sections, and note anything unclear or doubtful.
+- [x] **Review notebooks 01–04 (45 min).** Run each one with "Restart & Run All", read the Findings sections, and note anything unclear or doubtful.
   - The 03 run takes ~25 min, so start it first.
-- [ ] **Firmware decisions (15 min).**
+- [x] **Firmware decisions (15 min).**
   - Pure ESP-IDF vs Arduino-as-component for `esp-tflite-micro` + ESP-NN.
   - Add `pyserial` for the HIL script.
   - Connect the AtomS3R over USB and check that `pio device list` sees it.
