@@ -105,39 +105,49 @@ The firmware uses PlatformIO with Arduino as an ESP-IDF component (`pio run`, `p
 
 6DMG: M. Chen, G. AlRegib, B.-H. Juang, *"6DMG: A New 6D Motion Gesture Database"*, Proc. ACM Multimedia Systems Conference (MMSys), 2012.
 
-## TODO (next ~5 hours)
+## TODO (next steps)
 
-- [x] **Dataset licence (15 min).** `MotionChar.db` is committed to this public repository.
-  - Check the 6DMG terms of use.
-  - If redistribution is not allowed: remove it from git (`git rm --cached MotionChar.db`, add it to `.gitignore`) and keep only the download link above.
-- [x] **Review notebooks 01–04 (45 min).** Run each one with "Restart & Run All", read the Findings sections, and note anything unclear or doubtful.
-  - The 03 run takes ~25 min, so start it first.
-- [x] **Firmware decisions (15 min).**
-  - Pure ESP-IDF vs Arduino-as-component for `esp-tflite-micro` + ESP-NN. → **Arduino-as-component** (`framework = arduino, espidf`).
-  - Add `pyserial` for the HIL script.
-  - Connect the AtomS3R over USB and check that `pio device list` sees it.
-- [ ] **Verify and analyse step 5 of the firmware plan: BMI270 acquisition, segmentation, LCD/HID, own dataset (2 h 30 min).**
-  - [ ] **Pinout (20 min).** Find the AtomS3R I2C pins for the BMI270 (address 0x68), the LCD SPI pins and the button in the official M5Stack docs and the M5Unified sources. Write them down with the source link.
-  - [ ] **BMI270 settings (40 min)**, from the datasheet:
-    - available ODRs vs the 60 Hz used for training (sample at 100 Hz and resample to 60 Hz, or sample directly at a nearby rate?),
-    - accelerometer range vs 6DMG (find the max |acc| in 01_EDA Section 5),
-    - gyroscope range,
-    - FIFO vs timer-driven reads,
-    - units and axis directions compared with the Wii Remote (needed for the adapter).
-  - [ ] **Segmentation (40 min).** Read 2–3 papers on energy-based gesture segmentation for IMU air-writing. Decide on:
-    - the energy measure (e.g. gyro magnitude or linear acc magnitude),
-    - start/stop thresholds with hysteresis, min/max duration.
+Done so far: dataset licence, review of notebooks 01–04, firmware decisions (Arduino as an ESP-IDF component), first firmware (tag `firmware-smoke-test`), working HIL (tag `hil-working`: C DSP + MLP INT8 on the board match Python on 1300 gestures).
 
-    The 6DMG gestures are already cut out, so the thresholds have to come from our own recordings. Note what must be recorded to tune them (idle periods between letters).
-  - [ ] **Output (20 min).** Check the ESP-IDF TinyUSB HID keyboard example and whether the LCD (GC9107) can be driven from ESP-IDF without Arduino, e.g. with M5GFX.
-  - [ ] **Own dataset protocol (30 min).**
-    - number of people, sessions per person, characters (capital letters first), repetitions,
-    - grip orientations to record for experiment 3,
-    - metadata to store (subject, session, grip, label),
-    - file format for the raw recordings.
+Goal: the same end-to-end path, but **live on the device** (own sensor → DSP → model → result on the screen). After that, own data and the experiments.
+
+### 1. HIL follow-ups (~1 h)
+- [ ] **ESP-NN off check (20 min).** Build with `CONFIG_ESP_TFLITE_MICRO_USE_ESP_NN=n` and re-run `05_hil.ipynb`. Expected: the model output is identical to Python for 100 % of gestures, which would confirm that the 6 differing outputs come from ESP-NN. Note the inference time too: it is the first "SIMD off" data point.
+- [ ] **DSP fixed cost (20 min).** DSP takes ~450 µs even for short gestures. Time `remove_gravity`, `resample_to_n` and `quantize_input` separately and find the slow part (expected: the two divisions in `quantize_input`).
+- [ ] **Latency definition (20 min).** Decide what the thesis reports: "warm" (back-to-back, 268 µs) or "cold" (one inference after other work, ~515 µs), or both. Write the decision into `THESIS_NOTES.md`.
+
+### 2. Research before the live firmware (~2 h 30 min)
+- [ ] **Pinout (20 min).** Find the AtomS3R I2C pins for the BMI270 (address 0x68), the LCD SPI pins and the button in the official M5Stack docs and the M5Unified sources. Write them down with the source link.
+- [ ] **BMI270 settings (40 min)**, from the datasheet:
+  - available ODRs vs the 60 Hz used for training (sample at 100 Hz and resample to 60 Hz, or sample directly at a nearby rate?),
+  - accelerometer range vs 6DMG (find the max |acc| in 01_EDA Section 5),
+  - gyroscope range,
+  - FIFO vs timer-driven reads,
+  - units and axis directions compared with the Wii Remote (needed for the adapter).
+- [ ] **Libraries (20 min).** Check that M5Unified (BMI270, LCD, button) builds in our Arduino-as-component setup and what it adds to Flash/RAM. Check the Arduino `USBHIDKeyboard` example for sending the letter as a key press.
+- [ ] **Segmentation (40 min).** Read 2–3 papers on energy-based gesture segmentation for IMU air-writing. Decide on:
+  - the energy measure (e.g. gyro magnitude or linear acc magnitude),
+  - start/stop thresholds with hysteresis, min/max duration.
+
+  The 6DMG gestures are already cut out, so the thresholds have to come from our own recordings. Note what must be recorded to tune them (idle periods between letters).
+- [ ] **Own dataset protocol (30 min).**
+  - number of people, sessions per person, characters (capital letters first), repetitions,
+  - grip orientations to record for experiment 3,
+  - metadata to store (subject, session, grip, label),
+  - file format for the raw recordings.
+
+### 3. Live firmware, step by step (each step: build, flash, check)
+- [ ] **Read the BMI270** at a fixed rate and stream raw acc + gyro over USB (JSON lines). Check units and axes against 6DMG with a few known motions (still on the table, rotate about each axis).
+- [ ] **Recording tool**: a notebook that saves the stream with metadata (subject, session, grip, label). It is needed both for tuning the segmentation and for the own dataset.
+- [ ] **Gravity filter running all the time** on the device (not only during a gesture), plus the button as a manual start/stop for the first tests.
+- [ ] **Energy-based segmentation** in `dsp.c`, tuned on own recordings, and checked against the Python reference like in HIL.
+- [ ] **Show the result** (letter + confidence) on the LCD; later send it as a USB HID key press.
+
+### 4. Later
 - [ ] **QAT dependency check (20 min).** Check whether `tensorflow-model-optimization` works with Keras 3 / TF 2.22 or needs `tf-keras`, and what that means for `src/models.py`.
 - [ ] **Thesis text (1 h).** Draft the preprocessing section of the method chapter from `THESIS_NOTES.md`:
   - gravity filter and the choice of τ,
   - choice of N = 64,
   - frame variants,
   - leave-subjects-out split.
+- [ ] **Experiments 2 and 3**, once the live path works.
