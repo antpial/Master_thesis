@@ -3,7 +3,7 @@ import numpy as np
 import tensorflow as tf
 from keras import layers
 
-from src.models import count_macs, make_cnn, make_gru, make_mlp, to_tflite
+from src.models import count_macs, make_cnn, make_gru, make_mlp, run_tflite, to_tflite
 
 
 def test_count_macs_by_hand():
@@ -27,3 +27,10 @@ def test_to_tflite_int8():
     interpreter = tf.lite.Interpreter(model_content=to_tflite(model, x))
     assert interpreter.get_input_details()[0]["dtype"] == np.int8
     assert list(interpreter.get_input_details()[0]["shape"]) == [1, 64, 6]
+
+
+def test_run_tflite_matches_keras():
+    model = make_mlp(64, 6, 26)
+    x = np.random.default_rng(0).normal(size=(5, 64, 6)).astype("float32")
+    scores = run_tflite(to_tflite(model), x)
+    assert np.allclose(scores, model.predict(x, verbose=0), atol=1e-5)

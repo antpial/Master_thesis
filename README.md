@@ -46,7 +46,7 @@ The two must give the same output. A hardware-in-the-loop (HIL) test checks this
 
 1. **Offline baseline** on the public [6DMG](https://mingyu623.github.io/6DMG.html) dataset (Wii Remote accelerometer + gyroscope, 25 people). ✅
 2. **Conversion** of the model to `.tflite` and then to a C array: FP32 / INT8 PTQ (done), INT8 QAT (to do). 🟡
-3. **HIL on the AtomS3R**: run the on-device DSP + TFLM on 6DMG gestures streamed over serial, and compare with Python. ⏳
+3. **HIL on the AtomS3R**: run the on-device DSP + TFLM on 6DMG gestures streamed over serial, and compare with Python. ✅ (MLP INT8, frame `none`: identical model input for 100 % of 1300 gestures, same letter for 100 %, accuracy 93.7 % on board = Python)
 4. **Own dataset** recorded with the AtomS3R BMI270, live evaluation, and the grip-orientation experiment. ⏳
 
 The first goal is one model (MLP, INT8) going through the whole chain end to end. The full experiments come after that.
@@ -81,6 +81,7 @@ notebooks/
   02_preprocessing.ipynb   DSP steps, gravity filter tuning, frame variants, grip simulation, split by person
   03_models.ipynb          experiment 1: MLP vs 1D-CNN vs GRU (cross-validation, cost, TFLite op check)
   04_conversion.ipynb      MLP → TFLite FP32 / INT8 → firmware/include/model_data.h
+  05_hil.ipynb             HIL: send 6DMG gestures to the board, compare its DSP + model output with Python
   src/                     shared Python code: 6DMG loader/adapter, reference DSP, models
   tests/                   pytest tests for src/
 firmware/                  PlatformIO project for the AtomS3R (Arduino as an ESP-IDF component; in progress)
