@@ -10,6 +10,7 @@ ipykernel==7.4.0
 pytest==9.2.0
 tensorflow==2.22.0
 scikit-learn==1.10.0
+pyserial==3.5
 seaborn
 "
 

@@ -83,7 +83,7 @@ notebooks/
   04_conversion.ipynb      MLP → TFLite FP32 / INT8 → firmware/include/model_data.h
   src/                     shared Python code: 6DMG loader/adapter, reference DSP, models
   tests/                   pytest tests for src/
-firmware/                  PlatformIO project for the AtomS3R (in progress)
+firmware/                  PlatformIO project for the AtomS3R (Arduino as an ESP-IDF component; in progress)
 env.sh                     creates and activates the Python virtual environment
 THESIS_NOTES.md            running log of decisions, results and problems for the thesis text
 ```
@@ -98,7 +98,7 @@ jupyter lab notebooks/         # run the notebooks top to bottom
 
 The notebooks expect the 6DMG database `MotionChar.db` in the repository root. Download it from the [6DMG website](https://mingyu623.github.io/6DMG.html).
 
-The firmware will use PlatformIO (`pio run`, `pio run -t upload`, `pio device monitor`).
+The firmware uses PlatformIO with Arduino as an ESP-IDF component (`pio run`, `pio run -t upload`, `pio device monitor`).
 
 ## Dataset
 
@@ -112,7 +112,7 @@ The firmware will use PlatformIO (`pio run`, `pio run -t upload`, `pio device mo
 - [x] **Review notebooks 01–04 (45 min).** Run each one with "Restart & Run All", read the Findings sections, and note anything unclear or doubtful.
   - The 03 run takes ~25 min, so start it first.
 - [x] **Firmware decisions (15 min).**
-  - Pure ESP-IDF vs Arduino-as-component for `esp-tflite-micro` + ESP-NN.
+  - Pure ESP-IDF vs Arduino-as-component for `esp-tflite-micro` + ESP-NN. → **Arduino-as-component** (`framework = arduino, espidf`).
   - Add `pyserial` for the HIL script.
   - Connect the AtomS3R over USB and check that `pio device list` sees it.
 - [ ] **Verify and analyse step 5 of the firmware plan: BMI270 acquisition, segmentation, LCD/HID, own dataset (2 h 30 min).**
